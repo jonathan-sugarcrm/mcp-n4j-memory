@@ -4,6 +4,10 @@ This file tracks agent-driven progress on this repository. Newest entries first.
 
 ## memfiles open-issue fixes (2026-12-02)
 
+- **Issue 2 — FIXED** (commit 759733c). `memfile_create` rolls back the new file and its INDEX.md line on `merged_existing` and returns an error; `synced`/`failed`/`disabled` keep the file. Verified by a separate read-only verifier (PASS). Caveat: `memfiles.tests.test_store` needs `fastmcp` and `packaging` importable on the host; without them the 5 new tests error on import.
+- **Issue 7 — TESTED.** With `memfiles` stopped, `POST http://127.0.0.1:8190/n4j-files/mcp` returns **502** (Caddy: `dial tcp: lookup memfiles: i/o timeout`, ~3 s per request). The `/n4j-memory` route is unaffected. After `docker compose start memfiles` the route returned to 200 within about 15 s (a 502 right after healthy is Caddy's cached failure). Behaviour: clients get a clean 502, not a hang or a silent success.
+- **Issues 1, 3 — BLOCKED** (no framework update/delete tool; Cypher is barred by G6). **Issue 4** deferred. **Issue 5** needs your approval (DETACH DELETE of `memfiles-sync-probe`). **Issue 8** accepted, unchanged.
+
 - **Issue 6 — FIXED.** `html-artifacts-over-markdown.md` frontmatter `name:` changed to `html-artifacts-over-markdown` (matches filename). Live store lint: 0 errors (was 1). The live store is outside the repo (`MEMORY_FILES_DIR`), so this commit only records the change. Backup of the original in the session scratchpad.
 
 ## memfiles sidecar: editing on-disk memories — STAGED, NOT COMMITTED (open issues below)
