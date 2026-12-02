@@ -2,6 +2,11 @@
 
 This file tracks agent-driven progress on this repository. Newest entries first.
 
+> **Note on paths:** The spec documents (`docs/SPECIFICATION.md`, `docs/SPEC_LOOP.md`, and
+> `docs/spec-loop-runs/`) were removed from the tree. The entries below are a historical record,
+> so their `docs/` references point to files that no longer exist here. The consolidated
+> requirements now live in a PRD outside this repository. Earlier versions of the files are in git history.
+
 ## memfiles open-issue fixes (2026-12-02)
 
 - **Issue 2 — FIXED** (commit 759733c). `memfile_create` rolls back the new file and its INDEX.md line on `merged_existing` and returns an error; `synced`/`failed`/`disabled` keep the file. Verified by a separate read-only verifier (PASS). Caveat: `memfiles.tests.test_store` needs `fastmcp` and `packaging` importable on the host; without them the 5 new tests error on import.
