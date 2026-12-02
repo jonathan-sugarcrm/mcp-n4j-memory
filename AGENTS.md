@@ -2,6 +2,10 @@
 
 This file tracks agent-driven progress on this repository. Newest entries first.
 
+## memfiles open-issue fixes (2026-12-02)
+
+- **Issue 6 — FIXED.** `html-artifacts-over-markdown.md` frontmatter `name:` changed to `html-artifacts-over-markdown` (matches filename). Live store lint: 0 errors (was 1). The live store is outside the repo (`MEMORY_FILES_DIR`), so this commit only records the change. Backup of the original in the session scratchpad.
+
 ## memfiles sidecar: editing on-disk memories — STAGED, NOT COMMITTED (open issues below)
 
 Five MCP tools edit memory bodies on disk while the graph keeps one pointer per file. The framework has no edit or delete tool, so the tools live in a sidecar (`memfiles`), not a fork: the framework's 16 tools are unchanged.
