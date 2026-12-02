@@ -116,6 +116,9 @@ async def memfile_create(theme: str, slug: str, description: str, memory_type: s
                          body: str, title: str | None = None) -> dict:
     """Create a memory file in an existing theme and add its line to the theme INDEX.md.
 
+    If the graph already has an entity with this name, the file and its index line are rolled
+    back and an error is returned: pick a different slug.
+
     Args:
         theme: Existing theme folder name. New themes are created by hand.
         slug: New file name without .md: lowercase letters, digits, '-' and '_'.
@@ -129,8 +132,20 @@ async def memfile_create(theme: str, slug: str, description: str, memory_type: s
             STORE.create_memory, theme, slug, description, memory_type, body, title)
     except MemoryStoreError as e:
         return _error(e)
+    undo = created.pop("undo")  # internal: only used for the rollback below
     rel = _rel(slug, theme)
     graph = await _sync_pointer(slug, theme, description, memory_type, rel)
+    if graph.get("status") == "merged_existing":
+        # The graph kept the existing same-name entity, so this file would get no pointer of its own
+        # and search could not reach it. Undo the create and refuse.
+        name = graph.get("matched") or slug
+        try:
+            await asyncio.to_thread(STORE.undo_create, theme, slug, undo)
+        except Exception as e:  # report, do not raise: the caller must learn which files are left
+            return {"error": (f"graph entity '{name}' already exists, and rolling back {rel} failed ({e}). "
+                              f"Check {rel} and themes/{theme}/INDEX.md by hand, then pick a different slug.")}
+        return {"error": (f"graph entity '{name}' already exists, so memory {theme}/{slug} was not created. "
+                          "Pick a different slug.")}
     lint = await asyncio.to_thread(STORE.lint, rel)
     return {**created, "graph": graph, "lint": lint}
 

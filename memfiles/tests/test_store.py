@@ -1,8 +1,11 @@
+import asyncio
+import json
 import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from memfiles.store import INDEX_LINE_MAX, MemoryStoreError, Store
 
@@ -146,3 +149,84 @@ class StoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Index with CRLF endings and no trailing newline: the cases where a text-mode rewrite changes bytes.
+INDEX_CRLF_NO_EOL = (
+    b"# Tooling\r\n\r\n- [alpha](alpha.md) \xe2\x80\x94 the alpha memory\r\n"
+    b"- [beta](beta.md) \xe2\x80\x94 the beta memory"
+)
+
+
+def _server_module(memory_root: str):
+    """memfiles.server builds its STORE at import time, so point MEMORY_ROOT at a scratch store first."""
+    with mock.patch.dict(os.environ, {"MEMORY_ROOT": memory_root}):
+        from memfiles import server
+    return server
+
+
+class CreateRollbackTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        root = self.tmp / "store"
+        (root / "themes" / "tooling").mkdir(parents=True)
+        self.index = root / "themes" / "tooling" / "INDEX.md"
+        self.index.write_bytes(INDEX_CRLF_NO_EOL)
+        self.file = root / "themes" / "tooling" / "gamma.md"
+        (root / "tools").mkdir()
+        shutil.copy(Path(__file__).with_name("lint_stub.py"), root / "tools" / "lint_memory.py")
+        self.store = Store(root)
+        self.server = _server_module(str(root))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _create(self, sync_result: dict) -> dict:
+        tool = getattr(self.server.memfile_create, "fn", self.server.memfile_create)
+        sync = mock.AsyncMock(return_value=sync_result)
+        with mock.patch.object(self.server, "STORE", self.store), \
+                mock.patch.object(self.server, "_sync_pointer", sync):
+            return asyncio.run(tool(theme="tooling", slug="gamma", description="gamma desc",
+                                    memory_type="reference", body="Body.\n"))
+
+    def test_merged_existing_rolls_back_file_and_index(self):
+        before = self.index.read_bytes()
+        result = self._create({"status": "merged_existing", "matched": "gamma"})
+        self.assertIn("error", result)
+        self.assertIn("gamma", result["error"])
+        self.assertIn("different slug", result["error"])
+        self.assertFalse(self.file.exists())
+        self.assertEqual(self.index.read_bytes(), before)
+        json.dumps(result)
+
+    def test_synced_keeps_file_and_index_line(self):
+        result = self._create({"status": "synced", "result": {}})
+        self.assertNotIn("error", result)
+        self.assertEqual(result["graph"]["status"], "synced")
+        self.assertTrue(self.file.exists())
+        self.assertIn(b"(gamma.md)", self.index.read_bytes())
+        self.assertNotIn("undo", result)
+        json.dumps(result)
+
+    def test_failed_and_disabled_keep_file(self):
+        for status in ("failed", "disabled"):
+            with self.subTest(status=status):
+                result = self._create({"status": status, "error": "x"})
+                self.assertNotIn("error", result)
+                self.assertTrue(self.file.exists())
+                self.file.unlink()
+                self.index.write_bytes(INDEX_CRLF_NO_EOL)
+
+    def test_undo_refuses_when_file_changed_since_create(self):
+        created = self.store.create_memory("tooling", "gamma", "gamma desc", "reference", "x\n")
+        self.file.write_text("edited by someone else\n", encoding="utf-8")
+        with self.assertRaises(MemoryStoreError):
+            self.store.undo_create("tooling", "gamma", created["undo"])
+        self.assertTrue(self.file.exists())
+
+    def test_undo_refuses_when_index_changed_since_create(self):
+        created = self.store.create_memory("tooling", "gamma", "gamma desc", "reference", "x\n")
+        self.index.write_bytes(self.index.read_bytes() + b"- [other](other.md) \xe2\x80\x94 x\n")
+        with self.assertRaises(MemoryStoreError):
+            self.store.undo_create("tooling", "gamma", created["undo"])
+        self.assertTrue(self.file.exists())

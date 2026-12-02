@@ -91,11 +91,15 @@ def _set_modified(text: str) -> str:
     return "---\n" + fm + "\n---\n" + text[m.end():]
 
 
-def _atomic_write(path: Path, text: str) -> None:
+def _atomic_write(path: Path, text: str | bytes) -> None:
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+        if isinstance(text, bytes):
+            with os.fdopen(fd, "wb") as f:
+                f.write(text)
+        else:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
         os.replace(tmp, path)
     except BaseException:
         if os.path.exists(tmp):
@@ -219,6 +223,7 @@ class Store:
             raise MemoryStoreError(f"type must be one of {', '.join(MEMORY_TYPES)}")
         index = self._index(theme)
         line = _index_line(title or slug, slug, description)
+        index_before = index.read_bytes()  # exact bytes, so a rollback can restore them unchanged
         index_text = index.read_text(encoding="utf-8")
         if _find_index_lines(index_text, slug):
             raise MemoryStoreError(f"{theme}/INDEX.md already lists {slug}.md")
@@ -232,15 +237,34 @@ class Store:
             f"  modified: {_now()}\n"
             "---\n"
         )
-        _write_new(p, fm + body.rstrip("\n") + "\n")
+        file_text = fm + body.rstrip("\n") + "\n"
+        _write_new(p, file_text)
         try:
             if index_text and not index_text.endswith("\n"):
                 index_text += "\n"
-            _atomic_write(index, index_text + line + "\n")
+            index_after = (index_text + line + "\n").encode("utf-8")
+            _atomic_write(index, index_after)
         except BaseException:
             p.unlink(missing_ok=True)  # keep the store consistent: no file without an index line
             raise
-        return {"path": self._rel(p), "index_line": line}
+        undo = {"file_bytes": file_text.encode("utf-8"), "index_before": index_before,
+                "index_after": index_after}
+        return {"path": self._rel(p), "index_line": line, "undo": undo}
+
+    def undo_create(self, theme: str, slug: str, undo: dict) -> dict:
+        """Reverse one create_memory call: remove its file and restore INDEX.md byte for byte.
+
+        Refuses, and changes nothing, if the file or INDEX.md no longer matches what the create wrote.
+        """
+        p = self._memory_path(theme, slug)
+        index = self._index(theme)
+        if not p.is_file() or p.read_bytes() != undo["file_bytes"]:
+            raise MemoryStoreError(f"{self._rel(p)} changed or is missing since create; not removing it")
+        if index.read_bytes() != undo["index_after"]:
+            raise MemoryStoreError(f"{self._rel(index)} changed since create; not restoring it")
+        _atomic_write(index, undo["index_before"])  # index first: a failure here leaves the file and index as create wrote them
+        p.unlink()
+        return {"removed": self._rel(p)}
 
     def edit_memory(self, theme: str, slug: str, old_text: str, new_text: str,
                     replace_all: bool = False) -> dict:
