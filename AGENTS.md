@@ -39,6 +39,14 @@ Five MCP tools edit memory bodies on disk while the graph keeps one pointer per 
 9. **Not committed.** Commit needs your go-ahead.
 10. **Spec-loop not run** for this slice (not requested). Run `docs/SPEC_LOOP.md` if you want the four-role verification.
 
+## Operator graph_prune script — BUILT (dry-run verified); G6 amended for this one script
+
+- `scripts/graph_prune.py`: operator-only delete by exact `--name` or `--element-id`. Dry run by default. `--confirm` runs one `DETACH DELETE` in one write transaction. Refuses zero or several matches, and any node whose subtype is not `MEMORY_FILE`, unless `--force-any-subtype` is given. It is not an MCP tool and is not in any Dockerfile or compose file.
+- G6 amendment: `scripts/check_thin_delta.sh` allow-lists this script for the Cypher pattern check, and its test file for inventory. The requirements doc is outside this repo, so it still needs the matching change.
+- Tests: `python3 -m unittest scripts.tests.test_graph_prune -v` (10 tests, fake driver, no network).
+- Dry run against the live graph (via the mcp container, no --confirm): `--name memfiles-sync-probe` matched 1 MEMORY_FILE node with 1 relationship; zero-match name refused with exit 2. Nothing written. The delete itself is not yet run against the live graph.
+- Open issues #1 (stale descriptions) and #3 (archived pointers still searchable) are NOT fixed by this. The tool only deletes; it does not update.
+
 ## Spec-loop pass: `pin-framework-version` slice — COMPLETE (loop closed, PASS)
 
 Ran one full `docs/SPEC_LOOP.md` pass using the four separated roles (isolated contexts, artifact-only handoffs). Confirmed the framework version pin before merge. Outcome: CONFIRM-NO-CHANGE.

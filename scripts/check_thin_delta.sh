@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # check_thin_delta.sh — AC-G6 thin-delta lint.
 #
-# Mechanically enforces the "thin delta" guarantee from docs/SPECIFICATION.md §3.3:
+# Mechanically enforces the "thin delta" guarantee (G6; the requirements doc lives outside this repo):
 # this repo owns only a small, framework-free delta (compose/config/docs/one smoke
 # script) and must never accumulate bespoke memory-engine (Neo4j) driver code or
-# hand-written Cypher for memory operations outside the one known, legitimate
-# exception (the verification bolt read in scripts/llm_smoke.py).
+# hand-written Cypher for memory operations outside two known, legitimate
+# exceptions: the verification bolt read in scripts/llm_smoke.py, and the
+# operator-only delete in scripts/graph_prune.py (not an MCP tool).
 #
 # Two checks, both scanning `git ls-files` (tracked/staged files only):
 #   A. Inventory  — every tracked file must match the owned-delta allow-list.
 #   B. Pattern    — every tracked *.py/*.ts/*.js/*.go file must not contain a
 #                   memory-engine import or a memory-op Cypher clause opener,
-#                   except the exact allow-listed path scripts/llm_smoke.py.
+#                   except the exact allow-listed paths in pattern_exceptions.
 #
 # Exit 0 when clean, 1 on any violation. Prints one line per violation:
 #   <check>: <path>[:<line>] <reason>
@@ -37,7 +38,9 @@ allow_dir_prefixes=(
 allow_exact_files=(
   ".env.example"
   ".gitignore"
+  ".mcp.json"
   "AGENTS.md"
+  "README.md"
   "docker-compose.yml"
   ".mcp.json"
   "README.md"
@@ -46,6 +49,8 @@ allow_exact_files=(
   "litellm/config.yaml"
   "scripts/llm_smoke.py"
   "scripts/check_thin_delta.sh"
+  "scripts/graph_prune.py"
+  "scripts/tests/test_graph_prune.py"
 )
 
 is_allowed_path() {
@@ -75,7 +80,10 @@ done < <(git ls-files)
 
 # --- Check B: memory-engine import / Cypher-clause pattern lint -------------
 
-allowlisted_pattern_exception="scripts/llm_smoke.py"
+pattern_exceptions=(
+  "scripts/llm_smoke.py"    # verification bolt read (llm-smoke)
+  "scripts/graph_prune.py"  # operator-only delete, not an MCP tool (G6 exception)
+)
 
 # Patterns that indicate bespoke memory-engine driver usage or hand-written
 # Cypher for memory operations.
@@ -87,7 +95,11 @@ while IFS= read -r path; do
     *.py|*.ts|*.js|*.go) ;;
     *) continue ;;
   esac
-  if [ "$path" = "$allowlisted_pattern_exception" ]; then
+  excepted=0
+  for exc in "${pattern_exceptions[@]}"; do
+    if [ "$path" = "$exc" ]; then excepted=1; fi
+  done
+  if [ "$excepted" -eq 1 ]; then
     continue
   fi
   if [ ! -f "$path" ]; then

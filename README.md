@@ -100,7 +100,8 @@ Never commit a real `.env` file or credentials.
 
 - All Cypher and memory-graph logic lives inside the vendored `neo4j-agent-memory`
   framework (pinned in [`docker/mcp.Dockerfile`](./docker/mcp.Dockerfile)) — this repo does
-  not embed bespoke Cypher.
+  not embed bespoke Cypher, except one operator-only delete script, `scripts/graph_prune.py`,
+  which is not an MCP tool (see AGENTS.md).
 - Keep the delta this repo owns thin and declarative (container images, compose, LiteLLM
   config, env) per Goal G6 in the specification; `scripts/check_thin_delta.sh` lints this.
 - Design history and verified requirements are tracked in
