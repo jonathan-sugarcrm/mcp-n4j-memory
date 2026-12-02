@@ -45,7 +45,10 @@ framework to:
 - G5 — Produce embeddings from a **local, offline embedder** (no external embedding
   provider), feeding the framework's Neo4j vector index for semantic search.
 - G6 — Keep the delta we own **thin and declarative**: container images, a compose file,
-  a LiteLLM config, and env — no bespoke memory logic.
+  a LiteLLM config, and env — no bespoke memory logic. **Amended (2026-12-02):** one operator-only
+  exception, `scripts/graph_prune.py`, a CLI that deletes `MEMORY_FILE` pointers by exact name or
+  elementId. It is not an MCP tool, is in no Dockerfile or compose file, and is allow-listed by
+  `check_thin_delta.sh` (see AC-G6).
 
 ### Non-goals (v1)
 
@@ -516,6 +519,7 @@ defined in [`SPEC_LOOP.md`](./SPEC_LOOP.md) ("Anatomy of a requirement"): each o
   bespoke memory-engine module exists in the repo or the `mcp` image.
 - **Failure behaviour:** Introduction of custom memory logic (Cypher for memory ops, entity
   extraction, embedding code) is treated as a spec violation to be removed or escalated to §10.
+  Sole exception: `scripts/graph_prune.py` (operator-only delete, G6 amendment of 2026-12-02).
 - **Verification method:** Run `bash scripts/check_thin_delta.sh` from the repository root.
   The script mechanises the two checks that can be made evaluable: (a) a file-inventory check
   that every `git ls-files`-tracked path matches the §3.3 owned-delta allow-list, and (b) a
@@ -530,6 +534,10 @@ defined in [`SPEC_LOOP.md`](./SPEC_LOOP.md) ("Anatomy of a requirement"): each o
   fallback for the residual judgement the lint cannot mechanise (e.g. non-Python/TS/JS/Go
   memory logic, or a pattern match hidden in a comment/string). See
   `docs/spec-loop-runs/acg6-lint/` for the mechanised-check verification pass.
+  Second allow-listed exception: `scripts/graph_prune.py` (operator-only delete; also exempt from
+  the Cypher pattern check). Its tests are `scripts/tests/test_graph_prune.py`. Known limit: it is
+  a Cypher write outside MCP, so operator discipline (dry run first, explicit `--confirm`) is the
+  control, not the lint.
 
 #### AC-G7 — memfiles edits on-disk memories and touches nothing else
 - **Trigger:** An MCP client calls the `memfile_*` tools through the `/n4j-files` gateway route.
@@ -595,6 +603,8 @@ defined in [`SPEC_LOOP.md`](./SPEC_LOOP.md) ("Anatomy of a requirement"): each o
   scoped to `models: read` only**, supplied to `llm-proxy`'s environment alone (never to
   `mcp`/`neo4j`), mirroring the existing `ANTHROPIC_API_KEY` isolation pattern.
 ### Resolved items
+
+- **Resolved: operator-only graph delete (issues #1/#3 enabler).** Approved G6 amendment. `scripts/graph_prune.py` deletes one `MEMORY_FILE` pointer by exact `--name` or `--element-id`. Dry run by default; `--confirm` runs one `DETACH DELETE`. Refuses zero or multiple matches and non-`MEMORY_FILE` nodes unless `--force-any-subtype`. Not on the MCP tool surface. Unit-tested with a fake driver (10 tests); lint passes. Not yet run with `--confirm` against the live graph. Issues #1 and #3 still need an operator run per record, with explicit confirmation each time.
 
 - **Resolved in `memfiles-sidecar`: editing on-disk memories.** A sidecar service, not a
   framework change: the framework has no edit, update or delete tool, and G6 forbids bespoke
