@@ -2,7 +2,7 @@
   "mcpServers": {
     "n4j-memory": {
       "type": "http",
-      "url": "http://localhost:8080/mcp"
+      "url": "${N4J_MEMORY_MCP_URL:-http://127.0.0.1:8190/n4j-memory/mcp}"
     }
   }
 }

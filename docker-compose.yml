@@ -1,6 +1,7 @@
 services:
   neo4j:
     image: neo4j:5
+    restart: unless-stopped
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-change-me}
       NEO4J_PLUGINS: '["apoc"]'
@@ -20,6 +21,7 @@ services:
 
   llm-proxy:
     image: ghcr.io/berriai/litellm:main-stable
+    restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "4000"]
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-change-me}
@@ -34,6 +36,7 @@ services:
       - llm-egress-net
 
   mcp:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/mcp.Dockerfile
@@ -67,13 +70,35 @@ services:
         condition: service_healthy
       llm-proxy:
         condition: service_started
-    ports:
-      - "8080:8080"
     networks:
       - db-net
       - llm-net
+      - mcp-front-net
+
+  # Ingress gateway: the only service on the host-published network. It reaches
+  # mcp over mcp-front-net (internal) and holds no other service's network.
+  mcp-gateway:
+    image: caddy:2.11.4
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    configs:
+      - source: mcp_gateway_caddyfile
+        target: /etc/caddy/Caddyfile
+    ports:
+      # Loopback only. Host port defaults to 8190; override with N4J_MCP_PORT.
+      - "127.0.0.1:${N4J_MCP_PORT:-8190}:8080"
+    depends_on:
+      mcp:
+        condition: service_healthy
+    networks:
+      - mcp-front-net
+      - mcp-ingress-net
 
 networks:
+  mcp-front-net:
+    internal: true
+  # Non-internal: publishes the gateway port to the host. Only mcp-gateway joins it.
+  mcp-ingress-net: {}
   db-net:
     internal: true
   llm-net:
@@ -81,6 +106,24 @@ networks:
   # Non-internal: gives llm-proxy (only) a route to the public internet so it
   # can reach api.anthropic.com. mcp/neo4j are not attached to this network.
   llm-egress-net: {}
+
+configs:
+  mcp_gateway_caddyfile:
+    content: |
+      {
+      	admin off
+      	auto_https off
+      }
+
+      :8080 {
+      	handle_path /n4j-memory/* {
+      		reverse_proxy mcp:8080 {
+      			flush_interval -1
+      		}
+      	}
+      	respond 404
+      }
+
 
 volumes:
   neo4j-data:

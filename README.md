@@ -56,7 +56,7 @@ only `mcp` is attached to both.
 
 ## Connecting an MCP client
 
-The `mcp` service exposes an HTTP MCP endpoint on `http://localhost:8080/mcp`. A ready-to-use
+The `mcp-gateway` service (Caddy) is the only published entry point: it serves the MCP endpoint at `http://127.0.0.1:${N4J_MCP_PORT:-8190}/n4j-memory/mcp` (path prefix stripped before forwarding to `mcp`) (loopback only) and forwards to `mcp` over the internal `mcp-front-net`. `.mcp.json` reads `N4J_MEMORY_MCP_URL`, which defaults to that URL. To use a different port, export `N4J_MCP_PORT` for `docker compose` and `N4J_MEMORY_MCP_URL` for Claude Code. A ready-to-use
 client template is provided at [`.mcp.json`](./.mcp.json) — point your MCP-compatible client
 at this file, or copy its `mcpServers` entry into your client's own config.
 
