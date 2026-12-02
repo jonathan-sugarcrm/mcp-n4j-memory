@@ -42,8 +42,6 @@ allow_exact_files=(
   "AGENTS.md"
   "README.md"
   "docker-compose.yml"
-  ".mcp.json"
-  "README.md"
   "docker/mcp.Dockerfile"
   "docker/memfiles.Dockerfile"
   "litellm/config.yaml"
