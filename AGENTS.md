@@ -2,6 +2,35 @@
 
 This file tracks agent-driven progress on this repository. Newest entries first.
 
+## memfiles sidecar: editing on-disk memories — STAGED, NOT COMMITTED (open issues below)
+
+Five MCP tools edit memory bodies on disk while the graph keeps one pointer per file. The framework has no edit or delete tool, so the tools live in a sidecar (`memfiles`), not a fork: the framework's 16 tools are unchanged.
+
+| Piece | Result |
+|-------|--------|
+| `memfiles/store.py` | File logic: exact-match edit, index-line sync, archive, lint call. Path guard: theme and slug regexes, no symlinks, no traversal. UTF-8 kept in frontmatter. |
+| `memfiles/server.py` | FastMCP server; pointer sync through the framework's `memory_add_entity` over MCP (no Neo4j import). Reports `graph.status` (`synced`, `merged_existing`, `failed`, `disabled`). |
+| Tests | `python3 -m unittest memfiles.tests.test_store`: 15 pass. `python3 -m memfiles.tests.e2e_gateway --scratch-store`: 10/10 pass through the gateway, on a scratch copy. |
+| Graph sync | Read back with `graph_query`: create wrote the pointer. A same-name write is merged into the existing entity (`long_term.py` returns the existing entity unchanged) and not updated. |
+| Live state | `memfiles` mounts the live store via `.env` (`MEMORY_FILES_DIR`, gitignored). Live store lint: unchanged, 1 pre-existing error. |
+
+### Changes staged (`git add .`, 15 files)
+- `memfiles/` (new), `docker/memfiles.Dockerfile` (new; copies only `__init__.py`, `store.py`, `server.py`).
+- `docker-compose.yml` (`memfiles` service; `/n4j-files` gateway route), `.mcp.json` (`n4j-files`), `README.md`, `.env.example`, `scripts/check_thin_delta.sh` (allow-list: `memfiles/`, `.mcp.json`, `README.md`, the Dockerfile).
+- `docs/SPECIFICATION.md`: §3.3 item 6, §7 rows, AC-G7 (§9.2), §10 resolved entry with known limits.
+
+### Open issues (needs fixing)
+1. **Graph descriptions are frozen after create.** Description edits and archive markers never reach the graph. Fix needs a framework update tool, or an explicit decision to write Cypher (forbidden by G6). Decision pending.
+2. **Create can silently attach to an existing entity.** A same-name entity makes `memory_add_entity` return `merged_existing`, so the new file gets no pointer with its `path` and `theme`, and search cannot reach it. Not yet reproduced with a new file; the probe only covered a same-name re-write. Fix: on `merged_existing` at create, report it as an error and roll back the file, or require a unique pointer name (e.g. `<theme>/<slug>`).
+3. **Archived files keep an active-looking pointer** in search. Needs a framework delete or update tool (same root as #1).
+4. **No theme edges.** `memory_create_relationship` resolves endpoints by fuzzy name and could link the wrong entity. Deferred until endpoint resolution is exact.
+5. **Probe residue in the live graph:** `memfiles-sync-probe` (tooling, not archived). Removing it needs a Cypher `DETACH DELETE`; awaiting approval.
+6. **Pre-existing lint error:** `themes/working-style/html-artifacts-over-markdown.md` has `name: html-artifacts-over-markdown-files` (≠ filename). Every response carries it. Fix in the memory store, by hand.
+7. **Untested:** behaviour when `memfiles` is down (gateway returns 502 or 404 for `/n4j-files`?); the image has no `depends_on` on purpose, so the gateway starts without it. Test before relying on it.
+8. **Unauthenticated write endpoint** on loopback (`/n4j-files`), the same exposure model as `/n4j-memory`. Accepted for now; revisit if the port is ever exposed.
+9. **Not committed.** Commit needs your go-ahead.
+10. **Spec-loop not run** for this slice (not requested). Run `docs/SPEC_LOOP.md` if you want the four-role verification.
+
 ## Spec-loop pass: `pin-framework-version` slice — COMPLETE (loop closed, PASS)
 
 Ran one full `docs/SPEC_LOOP.md` pass using the four separated roles (isolated contexts, artifact-only handoffs). Confirmed the framework version pin before merge. Outcome: CONFIRM-NO-CHANGE.

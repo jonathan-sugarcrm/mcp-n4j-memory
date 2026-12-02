@@ -131,6 +131,13 @@ offline.
    transport and profile.
 5. **Docs & smoke tests** — this spec, a README, and a scripted end-to-end check of the
    16 tools against the running stack.
+6. **`memfiles` sidecar** (`memfiles/`, `docker/memfiles.Dockerfile`) — a small FastMCP server
+   that is the only writer to the on-disk memory store (`MEMORY_FILES_DIR`, mounted at
+   `/memory`). It exposes `memfile_list/read/create/edit/archive` under the gateway's
+   `/n4j-files` route and keeps one pointer entity per file in the graph through the
+   framework's own MCP endpoint (`mcp:8080`); it never talks to Neo4j directly. The 16
+   framework tools are unchanged. Its `.mcp.json` entry (`n4j-files`) and `README.md` are
+   owned alongside it.
 
 ## 4. Configuration mapping
 
@@ -222,6 +229,10 @@ Location, Event, Organization) and `UPPER_SNAKE_CASE` relationship types apply a
 | `TRANSFORMERS_OFFLINE` | mcp | `1`; prevents transformer model downloads at runtime. |
 | `LITELLM_MASTER_KEY` | llm-proxy | Virtual key it accepts. |
 | `ANTHROPIC_API_KEY` | **llm-proxy only** | Real Anthropic credential. |
+| `MEMORY_FILES_DIR` | memfiles | Host folder for the on-disk memory store (`themes/`, `archive/`, `tools/`), bind-mounted read-write at `/memory`. Default `./memory-files`. |
+| `MEMFILES_UID` / `MEMFILES_GID` | memfiles | Host uid/gid the container runs as, so bind-mount writes keep the host owner. Default `1000`. |
+| `MEMFILES_GRAPH_SYNC` | memfiles | `1` (default) upserts the graph pointer after each write; `0` writes files only. |
+| `MEMFILES_GRAPH_URL` | memfiles | Framework MCP endpoint for pointer sync. Fixed in compose to `http://mcp:8080/mcp`. |
 
 The current `mcp serve` CLI has no `--llm`, `--llm-api-base`, `--embedding`, or
 `--backend` flags. LLM/embedder settings come from the nested `NAM_*` env vars above, using
@@ -520,8 +531,27 @@ defined in [`SPEC_LOOP.md`](./SPEC_LOOP.md) ("Anatomy of a requirement"): each o
   memory logic, or a pattern match hidden in a comment/string). See
   `docs/spec-loop-runs/acg6-lint/` for the mechanised-check verification pass.
 
+#### AC-G7 — memfiles edits on-disk memories and touches nothing else
+- **Trigger:** An MCP client calls the `memfile_*` tools through the `/n4j-files` gateway route.
+- **Preconditions:** `memfiles` runs with `MEMORY_FILES_DIR` pointing at a **scratch copy** of the store and `MEMFILES_GRAPH_SYNC=0`.
+- **Expected observable outcome:** create, edit and archive change only `themes/<theme>/<slug>.md`,
+  the matching theme `INDEX.md` line, and `archive/<date>/`. Ambiguous edits, `name:` changes,
+  path traversal, symlinks and unknown themes are refused with nothing written. Bodies are never
+  sent to the graph.
+- **Failure behaviour:** a write outside those paths, or a file that `tools/lint_memory.py` reports
+  as broken after a write, fails the criterion.
+- **Verification method:** `python3 -m unittest memfiles.tests.test_store` (no network), then
+  `python3 -m memfiles.tests.e2e_gateway --scratch-store` against the running gateway. The e2e step needs `fastmcp==2.14.7` on the host (e.g. `pip install --target <dir> fastmcp==2.14.7` with `PYTHONPATH=<dir>`).
+
 ## 10. Open questions / future work
 
+- **Open (memfiles, see AGENTS.md):** (a) graph pointer descriptions freeze after create,
+  so description edits and archive markers never reach the graph; fixing it needs a framework
+  update tool or a decision to write Cypher (G6 forbids it); (b) a create whose name matches an
+  existing entity returns `merged_existing` and gets no pointer with its path, so it cannot be
+  found by search; needs a unique pointer name or a rollback; (c) archived files keep an
+  active-looking pointer; (d) pointers carry no theme edges; (e) `memfiles` down-state behaviour
+  of `/n4j-files` is untested.
 - The Anthropic model id is treated as a **floating fact, re-verified per run** (see
   "Resolved items" below), not a fixed literal — `litellm/config.yaml` currently pins
   `anthropic/claude-sonnet-4-5`; this policy remains current and is unaffected by the
@@ -566,7 +596,23 @@ defined in [`SPEC_LOOP.md`](./SPEC_LOOP.md) ("Anatomy of a requirement"): each o
   `mcp`/`neo4j`), mirroring the existing `ANTHROPIC_API_KEY` isolation pattern.
 ### Resolved items
 
-- **Resolved in `pin-framework-version` (CONFIRM-NO-CHANGE): the
+- **Resolved in `memfiles-sidecar`: editing on-disk memories.** A sidecar service, not a
+  framework change: the framework has no edit, update or delete tool, and G6 forbids bespoke
+  Cypher. Five tools (`memfile_list/read/create/edit/archive`) work on the shared-memory store
+  under `MEMORY_FILES_DIR`. Edits are exact-match replacements; ambiguous matches and `name:`
+  changes are refused; a description change updates the theme `INDEX.md` line. Archive moves
+  files and never deletes. Verified: 15 unit tests and the 10-check gateway e2e pass on a scratch
+  copy; a live probe confirmed that create writes a graph pointer. **Known limits:** (1) the
+  graph pointer is written once, on create. The framework merges a same-name entity and returns
+  it unchanged, and its MCP tools cannot update an entity, so later description edits and
+  archive markers do not reach the graph (`graph.status` = `merged_existing`). Fixing this needs
+  a framework update tool, or a decision to write Cypher, which G6 forbids. (2) Pointers carry
+  no theme edges: `memory_create_relationship` resolves endpoints by fuzzy name and could link
+  the wrong entity. (3) Archived files keep an active-looking pointer in search; `memfile_read`
+  reports the archived location. (4) A graph failure never undoes a file write; it is reported
+  in `graph.status`. (5) `lint_memory.py` already reports one pre-existing error
+  (`working-style/html-artifacts-over-markdown.md`), which every response carries.
+- **Resolved in `pin-framework-version` (CONFIRM-NO-CHANGE)- **Resolved in `pin-framework-version` (CONFIRM-NO-CHANGE): the
   `neo4j-agent-memory[mcp,sentence-transformers,openai]==0.2.0` pin in
   `docker/mcp.Dockerfile` (line 13) is confirmed correct; no code change was needed.**
   A real PyPI dependency-resolution dry run (`pip install --dry-run --target=<scratch>

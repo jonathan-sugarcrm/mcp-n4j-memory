@@ -21,6 +21,7 @@ Three containers, orchestrated by `docker-compose.yml`:
 |---|---|---|
 | `neo4j` | Local bolt-backed graph database (data on a named volume). | `db-net` (internal) |
 | `llm-proxy` | LiteLLM proxy; production backend is Anthropic (or GitHub Models), routed via an OpenAI-compatible API. Only this service can reach the public internet. | `llm-net` (internal), `llm-egress-net` |
+| `memfiles` | Sidecar MCP server (`/n4j-files`) that edits the on-disk memory store under `MEMORY_FILES_DIR`. The only container with that folder mounted. | `mcp-front-net` |
 | `mcp` | The `neo4j-agent-memory` MCP server (`--profile extended`, 16 tools). Talks to both `neo4j` and `llm-proxy`; uses an in-process, offline sentence-transformers embedder. | `db-net`, `llm-net` |
 
 Network segmentation is enforced so `neo4j` and `llm-proxy` can never reach each other —
@@ -59,6 +60,17 @@ only `mcp` is attached to both.
 The `mcp-gateway` service (Caddy) is the only published entry point: it serves the MCP endpoint at `http://127.0.0.1:${N4J_MCP_PORT:-8190}/n4j-memory/mcp` (path prefix stripped before forwarding to `mcp`) (loopback only) and forwards to `mcp` over the internal `mcp-front-net`. `.mcp.json` reads `N4J_MEMORY_MCP_URL`, which defaults to that URL. To use a different port, export `N4J_MCP_PORT` for `docker compose` and `N4J_MEMORY_MCP_URL` for Claude Code. A ready-to-use
 client template is provided at [`.mcp.json`](./.mcp.json) — point your MCP-compatible client
 at this file, or copy its `mcpServers` entry into your client's own config.
+
+## Editing on-disk memories
+
+Large memory bodies stay on disk as markdown files in the shared-memory layout
+(`themes/<theme>/<slug>.md`, one `INDEX.md` per theme, `archive/`). The `memfiles` sidecar
+exposes five tools at `http://127.0.0.1:${N4J_MCP_PORT:-8190}/n4j-files/mcp` (also in
+`.mcp.json` as `n4j-files`): `memfile_list`, `memfile_read`, `memfile_create`,
+`memfile_edit` (exact-match replacement) and `memfile_archive` (moves, never deletes). Each
+write runs `tools/lint_memory.py` and syncs one pointer entity per file into the graph
+(`MEMFILES_GRAPH_SYNC=0` turns the sync off). Set `MEMORY_FILES_DIR` in `.env` to your
+store; the sidecar is the only container that can write to it.
 
 ## Verifying the stack
 

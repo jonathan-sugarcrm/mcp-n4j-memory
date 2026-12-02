@@ -3,6 +3,10 @@
     "n4j-memory": {
       "type": "http",
       "url": "${N4J_MEMORY_MCP_URL:-http://127.0.0.1:8190/n4j-memory/mcp}"
+    },
+    "n4j-files": {
+      "type": "http",
+      "url": "${N4J_FILES_MCP_URL:-http://127.0.0.1:8190/n4j-files/mcp}"
     }
   }
 }

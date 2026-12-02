@@ -30,6 +30,7 @@ allow_dir_prefixes=(
   ".github/"
   ".vscode/"
   "docs/"
+  "memfiles/"
 )
 
 # Allow-listed exact file paths.
@@ -38,7 +39,10 @@ allow_exact_files=(
   ".gitignore"
   "AGENTS.md"
   "docker-compose.yml"
+  ".mcp.json"
+  "README.md"
   "docker/mcp.Dockerfile"
+  "docker/memfiles.Dockerfile"
   "litellm/config.yaml"
   "scripts/llm_smoke.py"
   "scripts/check_thin_delta.sh"

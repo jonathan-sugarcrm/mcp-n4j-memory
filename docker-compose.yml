@@ -75,6 +75,26 @@ services:
       - llm-net
       - mcp-front-net
 
+  # Sidecar that edits the on-disk memory store (themes/, INDEX.md, archive/). The only
+  # container with the memory directory mounted. Reached only through mcp-gateway.
+  memfiles:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: docker/memfiles.Dockerfile
+    # Run as the host user so files written through the bind mount keep their owner.
+    user: "${MEMFILES_UID:-1000}:${MEMFILES_GID:-1000}"
+    environment:
+      MEMORY_ROOT: /memory
+      MEMFILES_GRAPH_URL: http://mcp:8080/mcp
+      MEMFILES_GRAPH_SYNC: ${MEMFILES_GRAPH_SYNC:-1}
+    volumes:
+      - type: bind
+        source: ${MEMORY_FILES_DIR:-./memory-files}
+        target: /memory
+    networks:
+      - mcp-front-net
+
   # Ingress gateway: the only service on the host-published network. It reaches
   # mcp over mcp-front-net (internal) and holds no other service's network.
   mcp-gateway:
@@ -120,6 +140,9 @@ configs:
       		reverse_proxy mcp:8080 {
       			flush_interval -1
       		}
+      	}
+      	handle_path /n4j-files/* {
+      		reverse_proxy memfiles:8080
       	}
       	respond 404
       }
