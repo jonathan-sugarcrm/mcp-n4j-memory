@@ -53,6 +53,12 @@ class GatewayTlsOverrideTest(unittest.TestCase):
         gateway = _load("docker-compose.tls.yml")["services"]["mcp-gateway"]
         self.assertEqual(gateway["ports"], ["127.0.0.2:443:8080"])
 
+    def test_tls_line_sits_inside_the_site_block(self):
+        lines = _caddyfile("docker-compose.tls.yml").splitlines()
+        site = next(i for i, line in enumerate(lines) if line.startswith(":8080 {"))
+        tls = next(i for i, line in enumerate(lines) if line.strip().startswith("tls /certs"))
+        self.assertGreater(tls, site)
+
     def test_base_caddyfile_has_no_tls(self):
         self.assertNotIn("tls ", _caddyfile("docker-compose.yml"))
 

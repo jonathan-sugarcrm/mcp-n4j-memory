@@ -115,8 +115,8 @@ services:
   # mcp over mcp-front-net (internal) and holds no other service's network.
   mcp-gateway:
     image: caddy:2.11.4
-    # Non-root: Caddy listens on 8080 inside; the daemon publishes 443 on the host.
-    user: "1000:1000"
+    # Non-root. The TLS override (docker-compose.tls.yml) publishes 127.0.0.2:443; Caddy listens on 8080 inside.
+    user: "${GATEWAY_UID:-1000}:${GATEWAY_GID:-1000}"
     security_opt:
       - no-new-privileges:true
     x-doc:

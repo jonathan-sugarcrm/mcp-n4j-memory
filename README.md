@@ -54,6 +54,8 @@ Network segmentation keeps `neo4j` and `llm-proxy` from reaching each other: no 
    docker compose up -d --build
    ```
 
+   `docker compose up -d` alone does not rebuild an image that already exists. After pulling changes to a Dockerfile, use `--build`.
+
 3. Wait for `neo4j` to report healthy. `mcp` then starts and listens on port 8080.
 
 ## Connecting an MCP client
@@ -182,6 +184,8 @@ All runtime configuration is environment-driven. [`.env.example`](./.env.example
 
 | Variable | Consumed by | Description |
 |---|---|---|
+| `GATEWAY_UID` | mcp-gateway | Uid the mcp-gateway container runs as. It must be able to read GATEWAY_TLS_KEY. |
+| `GATEWAY_GID` | mcp-gateway | Gid the mcp-gateway container runs as. |
 | `N4J_MCP_PORT` | mcp-gateway | Host port for the loopback-only mcp-gateway (optional; defaults to 8190). |
 <!-- /gen:env -->
 
