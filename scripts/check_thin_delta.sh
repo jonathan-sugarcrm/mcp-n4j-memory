@@ -28,6 +28,7 @@ violations=0
 # Allow-listed directory prefixes (any file under these paths is permitted).
 allow_dir_prefixes=(
   ".agents/"
+  ".claude/"
   ".github/"
   ".vscode/"
   "docs/"
@@ -45,10 +46,15 @@ allow_exact_files=(
   "docker/mcp.Dockerfile"
   "docker/memfiles.Dockerfile"
   "litellm/config.yaml"
+  "progress.yml"
   "scripts/llm_smoke.py"
   "scripts/check_thin_delta.sh"
   "scripts/graph_prune.py"
   "scripts/tests/test_graph_prune.py"
+  "scripts/check_doc_sync.py"
+  "scripts/tests/test_check_doc_sync.py"
+  "scripts/gen_docs.py"
+  "scripts/tests/test_gen_docs.py"
 )
 
 is_allowed_path() {

@@ -1,6 +1,8 @@
 services:
   neo4j:
     image: neo4j:5
+    x-doc:
+      role: 'Local bolt-backed graph database (data on a named volume).'
     restart: unless-stopped
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-change-me}
@@ -21,6 +23,8 @@ services:
 
   llm-proxy:
     image: ghcr.io/berriai/litellm:main-stable
+    x-doc:
+      role: 'LiteLLM proxy. Production backend is Anthropic or GitHub Models, through an OpenAI-compatible API. Only this service can reach the public internet.'
     restart: unless-stopped
     command: ["--config", "/app/config.yaml", "--host", "0.0.0.0", "--port", "4000"]
     environment:
@@ -37,6 +41,8 @@ services:
 
   mcp:
     restart: unless-stopped
+    x-doc:
+      role: 'The neo4j-agent-memory MCP server (--profile extended, 16 tools). Talks to neo4j and llm-proxy; uses an in-process, offline sentence-transformers embedder.'
     build:
       context: .
       dockerfile: docker/mcp.Dockerfile
@@ -79,6 +85,8 @@ services:
   # container with the memory directory mounted. Reached only through mcp-gateway.
   memfiles:
     restart: unless-stopped
+    x-doc:
+      role: 'Sidecar MCP server (/n4j-files) that edits the on-disk memory store. The only container with that folder mounted.'
     build:
       context: .
       dockerfile: docker/memfiles.Dockerfile
@@ -99,6 +107,8 @@ services:
   # mcp over mcp-front-net (internal) and holds no other service's network.
   mcp-gateway:
     image: caddy:2.11.4
+    x-doc:
+      role: 'Caddy ingress and the only host entry point (loopback only). Routes /n4j-memory to mcp and /n4j-files to memfiles.'
     restart: unless-stopped
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
     configs:
