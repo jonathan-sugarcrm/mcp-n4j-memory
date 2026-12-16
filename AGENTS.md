@@ -11,6 +11,20 @@ This file tracks agent-driven progress on this repository. Newest entries first.
 
 Before opening a PR, run the `pr-readiness` agent (`.claude/agents/pr-readiness.md`) and wait for READY.
 
+## Gateway HTTPS on 127.0.0.2 and container hardening (2026-12-16)
+
+Branch `feat/gateway-tls`:
+
+- `d952695` feat(gateway): opt-in HTTPS for mcp-gateway on 127.0.0.2:443. `docker-compose.tls.yml` layers over the base file; cert and key come from `GATEWAY_TLS_CERT` / `GATEWAY_TLS_KEY`. The alias 127.0.0.2 is used because `ddev-router` holds 127.0.0.1:443.
+- `8d6ea74` docs(agents): AGENTS.md is a live progress log, not a historical record.
+- `e83ab90` fix(gateway): disable HTTP/3 (`protocols h1 h2`), document the restart after a cert reissue, test the override's ports.
+- `ee34b80` chore(compose): `no-new-privileges` on mcp, memfiles, llm-proxy and mcp-gateway; gateway runs as uid 1000.
+- `fcdd0f6` chore(mcp): mcp runs as uid 1000; the offline model is baked to `/opt/hf-cache`, world-readable.
+
+The host Docker daemon stays rootful. Elevation is needed only for the daemon to publish 127.0.0.2:443, not inside any container.
+
+Verification: `gen_docs.py --check`: OK. `check_doc_sync.py`: OK. `check_thin_delta.sh`: OK (31 files, 0 violations). `unittest discover`: 41 tests, OK. Live stack: both routes return 200 over HTTPS; the gateway runs as uid 1000 and mcp as uid 1000 (graph_query returns a row); no-new-privileges is set on the four services.
+
 ## PR readiness: README rewrite and generated-docs pipeline (2026-12-16)
 
 Two commits on `docs/readme-cleanup` (not yet on `main`):
