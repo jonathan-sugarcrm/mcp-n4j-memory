@@ -3,8 +3,8 @@
 This file tracks agent-driven progress on this repository. Newest entries first.
 
 > **Note on paths:** The spec documents (`docs/SPECIFICATION.md`, `docs/SPEC_LOOP.md`, and
-> `docs/spec-loop-runs/`) were removed from the tree. The entries below are a historical record,
-> so their `docs/` references point to files that no longer exist here. The consolidated
+> `docs/spec-loop-runs/`) were removed from the tree. Entries written before that removal still cite
+> those `docs/` paths, which no longer exist here. The consolidated
 > requirements now live in a PRD outside this repository. Earlier versions of the files are in git history.
 
 > Generated from `progress.yml` by `scripts/gen_docs.py`. Edit `progress.yml`, not this file.
