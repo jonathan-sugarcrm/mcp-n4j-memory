@@ -43,6 +43,7 @@ allow_exact_files=(
   "AGENTS.md"
   "README.md"
   "docker-compose.yml"
+  "docker-compose.tls.yml"
   "docker/mcp.Dockerfile"
   "docker/memfiles.Dockerfile"
   "litellm/config.yaml"
@@ -53,6 +54,7 @@ allow_exact_files=(
   "scripts/tests/test_graph_prune.py"
   "scripts/check_doc_sync.py"
   "scripts/tests/test_check_doc_sync.py"
+  "scripts/tests/test_gateway_tls.py"
   "scripts/gen_docs.py"
   "scripts/tests/test_gen_docs.py"
 )

@@ -1,0 +1,45 @@
+# Opt-in HTTPS for the mcp-gateway ingress. Layer it over docker-compose.yml:
+#   GATEWAY_TLS_CERT=/abs/cert.pem GATEWAY_TLS_KEY=/abs/key.pem \
+#     docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+# or set COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml and both paths in .env.
+# Only mcp-gateway changes: it mounts the cert and key read-only and terminates TLS on
+# the same loopback port. mcp and memfiles stay plain HTTP on the internal network.
+services:
+  mcp-gateway:
+    # Replaces the loopback 8190 publish: HTTPS on 127.0.0.2:443 (no port in client URLs).
+    # 127.0.0.1:443 is held by ddev-router.
+    ports: !override
+      - "127.0.0.2:443:8080"
+    volumes:
+      - type: bind
+        source: ${GATEWAY_TLS_CERT:?set GATEWAY_TLS_CERT to the certificate file}
+        target: /certs/cert.pem
+        read_only: true
+      - type: bind
+        source: ${GATEWAY_TLS_KEY:?set GATEWAY_TLS_KEY to the private key file}
+        target: /certs/key.pem
+        read_only: true
+
+configs:
+  mcp_gateway_caddyfile:
+    content: |
+      {
+      	admin off
+      	auto_https off
+      	servers {
+      		protocols h1 h2
+      	}
+      }
+
+      :8080 {
+      	tls /certs/cert.pem /certs/key.pem
+      	handle_path /n4j-memory/* {
+      		reverse_proxy mcp:8080 {
+      			flush_interval -1
+      		}
+      	}
+      	handle_path /n4j-files/* {
+      		reverse_proxy memfiles:8080
+      	}
+      	respond 404
+      }
