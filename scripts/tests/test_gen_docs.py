@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -147,9 +149,11 @@ class GenDocsTests(unittest.TestCase):
 
     def test_check_detects_stale_then_passes_after_write(self):
         root = self.make_root()
-        self.assertEqual(gd.main(["gen_docs.py", "--check", str(root)]), 1)
-        self.assertEqual(gd.main(["gen_docs.py", str(root)]), 0)
-        self.assertEqual(gd.main(["gen_docs.py", "--check", str(root)]), 0)
+        # main() prints its status lines; keep them out of the test output.
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(gd.main(["gen_docs.py", "--check", str(root)]), 1)
+            self.assertEqual(gd.main(["gen_docs.py", str(root)]), 0)
+            self.assertEqual(gd.main(["gen_docs.py", "--check", str(root)]), 0)
 
     def test_repo_generated_files_are_current(self):
         outputs = gd.render_all(REPO)

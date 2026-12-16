@@ -11,6 +11,15 @@ This file tracks agent-driven progress on this repository. Newest entries first.
 
 Before opening a PR, run the `pr-readiness` agent (`.claude/agents/pr-readiness.md`) and wait for READY.
 
+## PR readiness: README rewrite and generated-docs pipeline (2026-12-16)
+
+Two commits on `docs/readme-cleanup` (not yet on `main`):
+
+- `eeae3d6` docs(readme): rewrite README prose and fix the broken config section.
+- `c043b45` chore(docs): add the generated-docs pipeline. `scripts/gen_docs.py` renders AGENTS.md and the README generated blocks from this file; `scripts/check_doc_sync.py` checks documented services, env vars and MCP tools; `scripts/check_thin_delta.sh` gates the thin-delta rule; `.github/workflows/lint.yml` runs them in CI; `.claude/agents/pr-readiness.md` is the PR checklist.
+
+Verification from the pr-readiness run on 2026-12-16 (probed before this entry was written, then rerun in full after it): `check_doc_sync.py`: doc-sync: OK. `gen_docs.py --check`: gen_docs: OK. `check_thin_delta.sh`: thin-delta: OK (29 files scanned, 0 violations). `unittest discover`: 36 tests, OK.
+
 ## memfiles open-issue fixes (2026-12-02)
 
 - **Issue 2 — FIXED** (commit 759733c). `memfile_create` rolls back the new file and its INDEX.md line on `merged_existing` and returns an error; `synced`/`failed`/`disabled` keep the file. Verified by a separate read-only verifier (PASS). Caveat: `memfiles.tests.test_store` needs `fastmcp` and `packaging` importable on the host; without them the 5 new tests error on import.

@@ -14,6 +14,16 @@ preamble: |2
 
   Before opening a PR, run the `pr-readiness` agent (`.claude/agents/pr-readiness.md`) and wait for READY.
 entries:
+  - heading: "PR readiness: README rewrite and generated-docs pipeline (2026-12-16)"
+    body: |2
+
+      Two commits on `docs/readme-cleanup` (not yet on `main`):
+
+      - `eeae3d6` docs(readme): rewrite README prose and fix the broken config section.
+      - `c043b45` chore(docs): add the generated-docs pipeline. `scripts/gen_docs.py` renders AGENTS.md and the README generated blocks from this file; `scripts/check_doc_sync.py` checks documented services, env vars and MCP tools; `scripts/check_thin_delta.sh` gates the thin-delta rule; `.github/workflows/lint.yml` runs them in CI; `.claude/agents/pr-readiness.md` is the PR checklist.
+
+      Verification from the pr-readiness run on 2026-12-16 (probed before this entry was written, then rerun in full after it): `check_doc_sync.py`: doc-sync: OK. `gen_docs.py --check`: gen_docs: OK. `check_thin_delta.sh`: thin-delta: OK (29 files scanned, 0 violations). `unittest discover`: 36 tests, OK.
+
   - heading: "memfiles open-issue fixes (2026-12-02)"
     body: |2
 
