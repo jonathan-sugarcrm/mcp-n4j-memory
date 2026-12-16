@@ -91,7 +91,7 @@ GATEWAY_TLS_KEY="$HOME/.config/n4j-gateway-tls/key.pem" \
 
 Or set `COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml` and both paths in `.env`. In TLS mode the gateway no longer publishes `127.0.0.1:8190`. Client URLs become `https://memory.test/n4j-memory/mcp` and `https://memory.test/n4j-files/mcp`, or set `N4J_MEMORY_MCP_URL` and `N4J_FILES_MCP_URL` to those.
 
-The certificate expires after about two years. Reissue it with the same `mkcert` command. Clients trust it through the mkcert root, which ddev installs on this machine. A client on another machine must trust that root too.
+The certificate expires after about two years. Reissue it with the same `mkcert` command, then run `docker compose restart mcp-gateway`. Caddy reads the files only at startup. Clients trust it through the mkcert root, which ddev installs on this machine. A client on another machine must trust that root too.
 
 ## Editing on-disk memories
 

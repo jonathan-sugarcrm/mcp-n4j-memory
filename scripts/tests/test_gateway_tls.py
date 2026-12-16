@@ -45,6 +45,14 @@ class GatewayTlsOverrideTest(unittest.TestCase):
         self.assertEqual(tls.replace(TLS_LINE, "", 1), base,
                          "override Caddyfile drifted from docker-compose.yml; re-copy the routes")
 
+    def test_both_caddyfiles_disable_http3(self):
+        for path in ("docker-compose.yml", "docker-compose.tls.yml"):
+            self.assertIn("protocols h1 h2", _caddyfile(path), path)
+
+    def test_override_publishes_only_the_tls_port(self):
+        gateway = _load("docker-compose.tls.yml")["services"]["mcp-gateway"]
+        self.assertEqual(gateway["ports"], ["127.0.0.2:443:8080"])
+
     def test_base_caddyfile_has_no_tls(self):
         self.assertNotIn("tls ", _caddyfile("docker-compose.yml"))
 
