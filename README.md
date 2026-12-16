@@ -68,6 +68,31 @@ The gateway strips the `/n4j-memory` prefix and forwards to `mcp` over `mcp-fron
 
 [`.mcp.json`](./.mcp.json) reads this URL from `N4J_MEMORY_MCP_URL`, which defaults to the URL above. To use another port, export `N4J_MCP_PORT` for `docker compose` and `N4J_MEMORY_MCP_URL` for Claude Code. Point your client at `.mcp.json`, or copy its `mcpServers` entry into the client's own config.
 
+### HTTPS (optional)
+
+`docker-compose.tls.yml` serves the gateway over HTTPS at `https://memory.test`, with no port in the URL. It binds `127.0.0.2:443` because `ddev-router` holds `127.0.0.1:443`. Linux and WSL2 route all of `127.0.0.0/8` to loopback, so the alias works without changing ddev.
+
+The override uses the `!override` YAML tag, so it needs Docker Compose 2.24.4 or newer.
+
+Setup, using the mkcert root that ddev already uses:
+
+```bash
+mkdir -p "$HOME/.config/n4j-gateway-tls" && cd "$HOME/.config/n4j-gateway-tls"
+mkcert -cert-file cert.pem -key-file key.pem memory.test localhost 127.0.0.2
+```
+
+Add `127.0.0.2 memory.test` to `/etc/hosts`, and to `C:\Windows\System32\drivers\etc\hosts` if Windows clients use it. Then start the stack with both files:
+
+```bash
+GATEWAY_TLS_CERT="$HOME/.config/n4j-gateway-tls/cert.pem" \
+GATEWAY_TLS_KEY="$HOME/.config/n4j-gateway-tls/key.pem" \
+  docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+```
+
+Or set `COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml` and both paths in `.env`. In TLS mode the gateway no longer publishes `127.0.0.1:8190`. Client URLs become `https://memory.test/n4j-memory/mcp` and `https://memory.test/n4j-files/mcp`, or set `N4J_MEMORY_MCP_URL` and `N4J_FILES_MCP_URL` to those.
+
+The certificate expires after about two years. Reissue it with the same `mkcert` command. Clients trust it through the mkcert root, which ddev installs on this machine. A client on another machine must trust that root too.
+
 ## Editing on-disk memories
 
 Large memory bodies stay on disk as Markdown files in the shared-memory layout: `themes/<theme>/<slug>.md`, one `INDEX.md` per theme, and an `archive/` folder. The `memfiles` sidecar exposes five tools at `http://127.0.0.1:${N4J_MCP_PORT:-8190}/n4j-files/mcp`. `.mcp.json` lists it as `n4j-files`.
