@@ -23,6 +23,8 @@ services:
 
   llm-proxy:
     image: ghcr.io/berriai/litellm:main-stable
+    security_opt:
+      - no-new-privileges:true
     x-doc:
       role: 'LiteLLM proxy. Production backend is Anthropic or GitHub Models, through an OpenAI-compatible API. Only this service can reach the public internet.'
     restart: unless-stopped
@@ -41,6 +43,8 @@ services:
 
   mcp:
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     x-doc:
       role: 'The neo4j-agent-memory MCP server (--profile extended, 16 tools). Talks to neo4j and llm-proxy; uses an in-process, offline sentence-transformers embedder.'
     build:
@@ -85,6 +89,8 @@ services:
   # container with the memory directory mounted. Reached only through mcp-gateway.
   memfiles:
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     x-doc:
       role: 'Sidecar MCP server (/n4j-files) that edits the on-disk memory store. The only container with that folder mounted.'
     build:
@@ -107,6 +113,10 @@ services:
   # mcp over mcp-front-net (internal) and holds no other service's network.
   mcp-gateway:
     image: caddy:2.11.4
+    # Non-root: Caddy listens on 8080 inside; the daemon publishes 443 on the host.
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
     x-doc:
       role: 'Caddy ingress and the only host entry point (loopback only). Routes /n4j-memory to mcp and /n4j-files to memfiles.'
     restart: unless-stopped
