@@ -12,9 +12,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # LiteLLM proxy for the LLMEntityExtractor stage during memory_store_message).
 RUN pip install --no-cache-dir "neo4j-agent-memory[mcp,sentence-transformers,openai]==0.2.0"
 
+# The container runs as a non-root uid (set in docker-compose.yml), so the model cache
+# lives in a world-readable path rather than /root/.cache.
+ENV HF_HOME=/opt/hf-cache HOME=/tmp
+
 # Bake the offline embedding model into the image at build time (satisfies G5/C7).
 # This ensures the model loads with no network access at runtime.
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5')"
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5')" \
+    && chmod -R a+rX /opt/hf-cache
 
 EXPOSE 8080
 

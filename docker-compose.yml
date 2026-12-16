@@ -43,6 +43,8 @@ services:
 
   mcp:
     restart: unless-stopped
+    # Non-root: the offline model is baked under /opt/hf-cache, readable by any uid.
+    user: "1000:1000"
     security_opt:
       - no-new-privileges:true
     x-doc:
